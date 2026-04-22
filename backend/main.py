@@ -153,14 +153,18 @@ async def proxy_request(
 
     target_url = f"{config.base_url}/{path}"
     
-    headers = dict(request.headers)
-    headers.pop("host", None)
-    headers.pop("authorization", None)
-    headers["Authorization"] = f"Bearer {config.api_key}"
+    headers = {}
+    for key, value in request.headers.items():
+        lower_key = key.lower()
+        if lower_key in ["host", "authorization", "content-length", "transfer-encoding", "connection", "keep-alive"]:
+            continue
+        if lower_key.startswith("x-forwarded"):
+            continue
+        if lower_key.startswith("proxy-"):
+            continue
+        headers[key] = value
     
-    for key in list(headers.keys()):
-        if key.lower().startswith("x-forwarded"):
-            headers.pop(key, None)
+    headers["Authorization"] = f"Bearer {config.api_key}"
 
     request_body = None
     if request.method in ["POST", "PUT"]:
