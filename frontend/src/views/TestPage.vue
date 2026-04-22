@@ -558,9 +558,10 @@ watch(selectedConfigId, (newId) => {
 }
 
 .logs-container {
-  flex: 1;
   overflow-y: auto;
   min-height: 150px;
+  max-height: 450px;
+  flex-shrink: 0;
 }
 
 .log-list {
