@@ -201,36 +201,37 @@ async def proxy_request(
         except:
             pass
 
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    is_stream = False
+    if request_body and isinstance(request_body, dict):
+        is_stream = request_body.get("stream", False)
+
+    if is_stream:
+        async def stream_response_generator():
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                async with client.stream(
+                    request.method,
+                    target_url,
+                    headers=headers,
+                    json=request_body if request_body else None
+                ) as response:
+                    full_content = ""
+                    async for chunk in response.aiter_bytes():
+                        full_content += chunk.decode("utf-8", errors="ignore")
+                        yield chunk
+                    
+                    await log_api_request(
+                        db, config_id, request,
+                        request_body, str(response.status_code),
+                        {"content": full_content, "stream": True}
+                    )
+
+        return StreamingResponse(
+            stream_response_generator(),
+            media_type="text/event-stream"
+        )
+    else:
         try:
-            is_stream = False
-            if request_body and isinstance(request_body, dict):
-                is_stream = request_body.get("stream", False)
-
-            if is_stream:
-                async def stream_response():
-                    async with client.stream(
-                        request.method,
-                        target_url,
-                        headers=headers,
-                        json=request_body if request_body else None
-                    ) as response:
-                        full_content = ""
-                        async for chunk in response.aiter_bytes():
-                            full_content += chunk.decode("utf-8", errors="ignore")
-                            yield chunk
-                        
-                        await log_api_request(
-                            db, config_id, request,
-                            request_body, str(response.status_code),
-                            {"content": full_content, "stream": True}
-                        )
-
-                return StreamingResponse(
-                    stream_response(),
-                    media_type="text/event-stream"
-                )
-            else:
+            async with httpx.AsyncClient(timeout=120.0) as client:
                 response = await client.request(
                     request.method,
                     target_url,

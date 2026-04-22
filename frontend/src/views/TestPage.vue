@@ -188,22 +188,18 @@
                   <div class="message-role">
                     {{ msg.role === 'user' ? '我' : '助手' }}
                   </div>
-                  <div class="message-text" v-html="formatMessage(msg.content)">
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="typing" class="message-item assistant">
-                <div class="message-avatar">
-                  <el-avatar size="40" class="assistant-avatar">
-                    <el-icon><Cpu /></el-icon>
-                  </el-avatar>
-                </div>
-                <div class="message-content">
-                  <div class="message-text typing-indicator">
-                    <span class="dot"></span>
-                    <span class="dot"></span>
-                    <span class="dot"></span>
+                  <template v-if="msg.role === 'assistant' && !msg.content && sending">
+                    <div class="message-text typing-indicator">
+                      <span class="dot"></span>
+                      <span class="dot"></span>
+                      <span class="dot"></span>
+                    </div>
+                  </template>
+                  <div
+                    v-else
+                    class="message-text"
+                    v-html="formatMessage(msg.content)"
+                  >
                   </div>
                 </div>
               </div>
@@ -253,7 +249,6 @@ const logs = ref([])
 const messages = ref([])
 const inputMessage = ref('')
 const sending = ref(false)
-const typing = ref(false)
 const testingConnection = ref(false)
 const connectionTested = ref(false)
 
@@ -377,7 +372,6 @@ const sendMessage = async () => {
   scrollToBottom()
 
   sending.value = true
-  typing.value = true
 
   const historyMessages = messages.value.slice(-10).map(m => ({
     role: m.role,
@@ -471,7 +465,6 @@ const sendMessage = async () => {
     ElMessage.error(`请求失败: ${error.message}`)
   } finally {
     sending.value = false
-    typing.value = false
     scrollToBottom()
   }
 }
