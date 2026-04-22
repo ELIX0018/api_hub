@@ -136,6 +136,34 @@ def extract_authorization(request: Request) -> Optional[str]:
         return auth_header[7:]
     return None
 
+import re
+
+def build_target_url(base_url: str, request_path: str) -> str:
+    """
+    智能构建目标URL，避免重复的路径前缀
+    
+    例如：
+    - base_url = "https://api.openai.com/v1", request_path = "v1/chat/completions"
+    - 结果 = "https://api.openai.com/v1/chat/completions"
+    """
+    base_url = base_url.rstrip("/")
+    request_path = request_path.lstrip("/")
+    
+    if not request_path:
+        return base_url
+    
+    version_match = re.search(r'/v(\d+)$', base_url)
+    if version_match:
+        version = version_match.group(1)
+        version_prefix = f"v{version}/"
+        if request_path.startswith(version_prefix):
+            request_path = request_path[len(version_prefix):]
+    
+    if request_path:
+        return f"{base_url}/{request_path}"
+    else:
+        return base_url
+
 @app.api_route("/proxy/{config_id}/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
 async def proxy_request(
     config_id: str,
@@ -151,7 +179,7 @@ async def proxy_request(
     if request_key != config.proxy_key:
         raise HTTPException(status_code=401, detail="密钥无效")
 
-    target_url = f"{config.base_url}/{path}"
+    target_url = build_target_url(config.base_url, path)
     
     headers = {}
     for key, value in request.headers.items():
